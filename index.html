@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f4">
+<title>タイマー</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","Hiragino Sans","Yu Gothic",sans-serif;color:#262626;background:#f5f5f4;font-synthesis:none;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:28px 16px}
+button,input{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible,input:focus-visible{outline:2px solid #777;outline-offset:4px}
+main{width:min(100%,480px)}
+h1{font-size:22px;letter-spacing:.04em;margin:0 0 20px;font-weight:650}
+.shell{background:white;border:1px solid #e6e6e5;border-radius:26px;padding:24px;box-shadow:0 12px 40px #00000005}
+.tabs{display:flex;padding:4px;gap:4px;background:#f1f1f0;border-radius:12px}
+.tabs button{flex:1;border:0;border-radius:9px;height:44px;background:transparent;color:#797979;font-weight:600;font-size:14px}
+.tabs button[aria-selected=true]{background:white;color:#252525;box-shadow:0 1px 4px #00000010}
+.panel{padding-top:24px}
+[hidden]{display:none!important}
+.clock-area{display:flex;justify-content:center;align-items:center;margin:10px 0 26px}
+.dial{width:min(100%,262px);aspect-ratio:1;position:relative;display:grid;place-items:center}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.track{fill:none;stroke:#f0f0ef;stroke-width:6}
+.progress{fill:none;stroke:#454545;stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .13s linear}
+.readout{position:relative;text-align:center;width:100%;padding:0 10px}
+.digits{font-size:clamp(46px,12vw,65px);font-weight:450;letter-spacing:-.065em;line-height:1.16;white-space:nowrap}
+.stop-digits{font-size:clamp(39px,10vw,53px)}
+.sub{font-size:12px;color:#868686;letter-spacing:.07em;margin-top:8px}
+.setup{padding:0 0 22px}
+.duration-row{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:12px}
+.duration-row label{font-size:13px;color:#777;font-weight:600}
+.slider-row{display:flex;align-items:center;gap:12px}
+.adjust{width:48px;height:44px;flex:0 0 48px;border:0;background:#f4f4f3;border-radius:10px;font-size:23px;font-weight:400;color:#454545;line-height:1;white-space:nowrap;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.adjust:disabled{opacity:.4;cursor:default}
+.range-wrap{flex:1;min-width:0}
+.duration-row+.duration-row{margin-top:8px}
+.shortcut-head{margin:18px 0 8px;font-size:13px;color:#777;font-weight:600}
+input[type=range]{display:block;width:100%;margin:0;appearance:none;-webkit-appearance:none;height:28px;background:transparent;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:9px;background:linear-gradient(to right,#555 var(--p),#e8e8e8 var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8.5px;border:0;background:#444;border-radius:50%;box-shadow:0 1px 4px #0002}
+input[type=range]::-moz-range-track{height:5px;border-radius:9px;background:#e8e8e8}
+input[type=range]::-moz-range-progress{height:5px;border-radius:9px;background:#555}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;background:#444;border-radius:50%}
+
+.shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.shortcuts button{min-width:0;height:42px;border:1px solid #e9e9e8;background:#f9f9f9;border-radius:10px;color:#575757;font-size:14px;font-weight:550}
+.shortcuts button:disabled{opacity:.42;cursor:default}
+.controls{display:flex;gap:10px}
+.action{flex:1;min-width:0;height:52px;border-radius:13px;border:0;background:#f0f0ef;color:#3c3c3c;font-size:15px;font-weight:650}
+.action.primary{background:#333;color:white}
+.action:disabled{opacity:.45;cursor:default}
+button:not(:disabled):active{transform:scale(.98)}
+.status{min-height:20px;text-align:center;color:#777;font-size:12px;margin:12px 0 0}
+.laps{list-style:none;margin:20px 0 0;padding:0;max-height:235px;overflow:auto}
+.laps li{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;border-top:1px solid #ededec;font-size:13px}.lap-label{color:#858585}.lap-time{font-weight:600}.lap-total{color:#888;font-size:12px;margin-left:12px}
+@media(max-width:390px){.shell{padding:18px}.slider-row{gap:8px}.adjust{flex-basis:44px;width:44px}.duration-row{gap:6px}.shortcuts{gap:6px}.controls{gap:8px}}
+@media(prefers-reduced-motion:reduce){.progress{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>タイマー</h1>
+<div class="shell">
+<nav class="tabs" role="tablist" aria-label="機能切り替え">
+<button id="timerTab" role="tab" aria-selected="true" aria-controls="timerPanel">タイマー</button>
+<button id="stopTab" role="tab" aria-selected="false" aria-controls="stopPanel" tabindex="-1">ストップウォッチ</button>
+</nav>
+<section class="panel" id="timerPanel" role="tabpanel" aria-labelledby="timerTab">
+<div class="clock-area"><div class="dial">
+<svg viewBox="0 0 240 240" aria-hidden="true"><circle class="track" cx="120" cy="120" r="109"/><circle id="progress" class="progress" cx="120" cy="120" r="109" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
+<div class="readout"><div class="digits" id="timerDisplay" role="timer">05:00</div><div class="sub" id="timerState">時間を設定</div></div>
+</div></div>
+<div class="setup" id="setup">
+<div class="duration-row">
+<label for="slider">分</label>
+<div class="slider-row"><button class="adjust" id="minus" type="button" aria-label="1分減らす">−</button><div class="range-wrap"><input type="range" id="slider" min="0" max="60" step="1" value="5"></div><button class="adjust" id="plus" type="button" aria-label="1分増やす">+</button></div>
+</div>
+<div class="duration-row">
+<label for="secondsSlider">秒</label>
+<div class="slider-row"><button class="adjust" id="secondsMinus" type="button" aria-label="1秒減らす">−</button><div class="range-wrap"><input type="range" id="secondsSlider" min="0" max="59" step="1" value="0"></div><button class="adjust" id="secondsPlus" type="button" aria-label="1秒増やす">+</button></div>
+</div>
+<div class="shortcut-head">ショートカット</div>
+<div class="shortcuts" id="shortcuts" aria-label="時間ショートカット"></div>
+</div>
+<div class="controls"><button class="action" id="timerReset" disabled>リセット</button><button class="action primary" id="timerStart">スタート</button></div>
+<p class="status" id="timerStatus" role="status"></p>
+</section>
+<section class="panel" id="stopPanel" role="tabpanel" aria-labelledby="stopTab" hidden>
+<div class="clock-area"><div class="dial">
+<svg viewBox="0 0 240 240" aria-hidden="true"><circle class="track" cx="120" cy="120" r="109"/><circle id="stopProgress" class="progress" cx="120" cy="120" r="109" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
+<div class="readout"><div class="digits stop-digits" id="stopDisplay" role="timer">00:00.00</div><div class="sub" id="stopState">計測時間</div></div>
+</div></div>
+<div class="controls"><button class="action" id="lap" disabled>ラップ</button><button class="action" id="stopReset" disabled>リセット</button><button class="action primary" id="stopStart">スタート</button></div>
+<ol class="laps" id="laps" aria-label="ラップ記録"></ol>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const shortcuts=[10,30,300,600,-10,-30,-300,-600];
+let selected=300,remaining=selected*1000,endAt=0,timerMode='setup',audio=null,alarmNodes=[];
+const pad=n=>String(n).padStart(2,'0');
+function formatTimer(ms){const s=Math.max(0,Math.ceil(ms/1000));return pad(Math.floor(s/60))+':'+pad(s%60)}
+function formatStop(ms){const c=Math.max(0,Math.floor(ms/10)),s=Math.floor(c/100);return pad(Math.floor(s/60))+':'+pad(s%60)+'.'+pad(c%100)}
+for(const delta of shortcuts){
+ const b=document.createElement('button');b.type='button';b.dataset.delta=delta;
+ const abs=Math.abs(delta),label=abs<60?abs+'秒':abs/60+'分';
+ b.textContent=(delta>0?'+':'−')+label;
+ b.setAttribute('aria-label',label+(delta>0?'追加':'減らす'));
+ b.addEventListener('click',()=>setDuration(selected+delta));
+ $('shortcuts').append(b);
+}
+function setDuration(value){if(timerMode!=='setup')return;selected=Math.max(0,Math.min(3659,Math.round(Number(value))));remaining=selected*1000;$('timerStatus').textContent=selected===0?'1秒以上設定してください':'';renderTimer()}
+function setMinutes(value){setDuration(Math.max(0,Math.min(60,Math.round(Number(value))))*60+selected%60)}
+function setSeconds(value){setDuration(Math.floor(selected/60)*60+Math.max(0,Math.min(59,Math.round(Number(value)))))}
+function progressOffset(){return selected===0?100:100*(1-remaining/(selected*1000))}
+function renderTimer(){
+ const setup=timerMode==='setup';
+ $('timerDisplay').textContent=formatTimer(remaining);
+ $('progress').style.strokeDashoffset=String(progressOffset());
+ $('setup').hidden=!setup;
+ $('timerStart').textContent=timerMode==='running'?'一時停止':timerMode==='paused'?'再開':'スタート';
+ $('timerReset').disabled=setup;
+ $('timerStart').disabled=setup&&selected===0;
+ $('timerState').textContent=setup?'時間を設定':timerMode==='running'?'残り時間':'一時停止中';
+ const min=Math.floor(selected/60),sec=selected%60;
+ $('slider').value=min;$('slider').style.setProperty('--p',min/60*100+'%');
+ $('secondsSlider').value=sec;$('secondsSlider').style.setProperty('--p',sec/59*100+'%');
+ $('slider').setAttribute('aria-valuetext',min+'分');
+ $('secondsSlider').setAttribute('aria-valuetext',sec+'秒');
+ $('minus').disabled=min===0;$('plus').disabled=min===60;
+ $('secondsMinus').disabled=selected===0;$('secondsPlus').disabled=selected===3659;
+ for(const b of $('shortcuts').children){
+  b.disabled=Number(b.dataset.delta)>0?selected===3659:selected===0;
+ }
+}
+$('slider').addEventListener('input',e=>setMinutes(e.target.value));
+
+$('secondsSlider').addEventListener('input',e=>setSeconds(e.target.value));
+$('secondsSlider').addEventListener('keydown',e=>{
+ if(!['ArrowLeft','ArrowDown','ArrowRight','ArrowUp'].includes(e.key))return;
+ e.preventDefault();setDuration(selected+(['ArrowRight','ArrowUp'].includes(e.key)?1:-1))
+});
+function bindHold(id,adjust){
+ const b=$(id);let delay=null,repeat=null,held=false,activePointer=null;
+ function stop(){clearTimeout(delay);clearInterval(repeat);delay=repeat=null;activePointer=null}
+ function step(){if(b.disabled||timerMode!=='setup'){stop();return}adjust()}
+ b.addEventListener('pointerdown',e=>{
+  if(e.button!==0||b.disabled||activePointer!==null)return;
+  held=false;activePointer=e.pointerId;
+  try{b.setPointerCapture(e.pointerId)}catch{}
+  delay=setTimeout(()=>{held=true;step();if(activePointer!==null)repeat=setInterval(step,100)},350);
+ });
+ b.addEventListener('click',e=>{if(held&&e.detail!==0){held=false;return}held=false;if(!b.disabled)step()});
+ b.addEventListener('pointerup',stop);
+ b.addEventListener('pointercancel',stop);
+ b.addEventListener('lostpointercapture',stop);
+ b.addEventListener('contextmenu',e=>e.preventDefault());
+ window.addEventListener('pointerup',e=>{if(e.pointerId===activePointer)stop()});
+ window.addEventListener('blur',stop);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+}
+bindHold('minus',()=>setMinutes(Math.floor(selected/60)-1));
+bindHold('plus',()=>setMinutes(Math.floor(selected/60)+1));
+bindHold('secondsMinus',()=>setDuration(selected-1));
+bindHold('secondsPlus',()=>setDuration(selected+1));
+function unlockAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audio)audio=new AC();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}}
+function stopAlarm(){for(const o of alarmNodes){try{o.stop()}catch{}}alarmNodes=[]}
+function alarm(){
+ if(!audio)return;
+ const now=audio.currentTime;
+ for(let i=0;i<3;i++){const start=now+i*.5,o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=[660,880,660][i];g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(.18,start+.035);g.gain.setValueAtTime(.18,start+.31);g.gain.linearRampToValueAtTime(0,start+.5);o.connect(g);g.connect(audio.destination);o.start(start);o.stop(start+.5);alarmNodes.push(o)}
+}
+function finishTimer(){timerMode='setup';remaining=selected*1000;renderTimer();$('timerStatus').textContent='タイマーが終了しました';alarm()}
+function updateTimer(){if(timerMode!=='running')return;remaining=Math.max(0,endAt-Date.now());if(remaining<=0){finishTimer();return}$('timerDisplay').textContent=formatTimer(remaining);$('progress').style.strokeDashoffset=String(progressOffset())}
+$('timerStart').onclick=()=>{
+ if(timerMode==='running'){updateTimer();if(timerMode!=='running')return;timerMode='paused'}
+ else{if(remaining<=0)return;unlockAudio();stopAlarm();$('timerStatus').textContent='';endAt=Date.now()+remaining;timerMode='running'}
+ renderTimer()
+};
+$('timerReset').onclick=()=>{timerMode='setup';remaining=selected*1000;stopAlarm();$('timerStatus').textContent='';renderTimer()};
+let stopRunning=false,elapsed=0,stopBegan=0,lastLap=0,lapCount=0;
+function currentStop(){return elapsed+(stopRunning?performance.now()-stopBegan:0)}
+function renderStop(){
+ const ms=currentStop();$('stopDisplay').textContent=formatStop(ms);$('stopProgress').style.strokeDashoffset=String(100-(ms%60000)/600);
+ $('stopState').textContent=stopRunning?'計測中':ms?'一時停止中':'計測時間';
+ $('stopStart').textContent=stopRunning?'一時停止':elapsed?'再開':'スタート';
+ $('lap').disabled=!stopRunning;$('stopReset').disabled=!(stopRunning||elapsed||lapCount)
+}
+$('stopStart').onclick=()=>{if(stopRunning){elapsed=currentStop();stopRunning=false}else{stopBegan=performance.now();stopRunning=true}renderStop()};
+$('stopReset').onclick=()=>{stopRunning=false;elapsed=lastLap=lapCount=0;$('laps').replaceChildren();renderStop()};
+$('lap').onclick=()=>{if(!stopRunning)return;const ms=currentStop(),li=document.createElement('li'),label=document.createElement('span'),values=document.createElement('span'),split=document.createElement('span'),total=document.createElement('span');label.className='lap-label';label.textContent='ラップ '+pad(++lapCount);split.className='lap-time';split.textContent=formatStop(ms-lastLap);total.className='lap-total';total.textContent=formatStop(ms);values.append(split,total);li.append(label,values);$('laps').prepend(li);lastLap=ms};
+function selectTab(isTimer){$('timerTab').setAttribute('aria-selected',String(isTimer));$('stopTab').setAttribute('aria-selected',String(!isTimer));$('timerTab').tabIndex=isTimer?0:-1;$('stopTab').tabIndex=isTimer?-1:0;$('timerPanel').hidden=!isTimer;$('stopPanel').hidden=isTimer}
+$('timerTab').onclick=()=>selectTab(true);$('stopTab').onclick=()=>selectTab(false);
+for(const id of ['timerTab','stopTab'])$(id).addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const toTimer=e.key==='Home'||(e.key!=='End'&&id==='stopTab');selectTab(toTimer);$(toTimer?'timerTab':'stopTab').focus()});
+setInterval(()=>{updateTimer();if(stopRunning)renderStop()},30);
+document.addEventListener('visibilitychange',()=>{updateTimer();renderStop()});renderTimer();renderStop();
+</script>
+</body>
+</html>
